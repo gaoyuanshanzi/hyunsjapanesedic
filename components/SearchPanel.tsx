@@ -12,7 +12,13 @@ import {
   History,
   AlertCircle,
   TrendingUp,
+  Download,
+  ChevronDown,
+  FileText,
+  FileCode,
+  CheckCircle2,
 } from 'lucide-react';
+import { exportResultsAsTxt, exportResultsAsHtml } from '@/lib/export';
 
 interface SearchPanelProps {
   inputText: string;
@@ -41,7 +47,37 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [exportToast, setExportToast] = useState<string | null>(null);
   const lastFetchedQueryRef = useRef<string>('');
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close export dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setIsExportOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleExportTxt = () => {
+    setIsExportOpen(false);
+    if (results.length === 0) return;
+    exportResultsAsTxt(inputText || '일본어_사전_검색', results);
+    setExportToast('TXT 파일이 성공적으로 다운로드되었습니다!');
+    setTimeout(() => setExportToast(null), 4000);
+  };
+
+  const handleExportHtml = () => {
+    setIsExportOpen(false);
+    if (results.length === 0) return;
+    exportResultsAsHtml(inputText || '일본어_사전_검색', results);
+    setExportToast('HTML 파일이 성공적으로 다운로드되었습니다!');
+    setTimeout(() => setExportToast(null), 4000);
+  };
 
   // Load search history from localStorage on mount
   useEffect(() => {
@@ -247,12 +283,77 @@ export const SearchPanel: React.FC<SearchPanelProps> = ({
         {/* Results List */}
         {!isLoading && !error && results.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-slate-500 px-1">
-              <span>
-                검색 결과 <strong className="text-japan-crimson">{results.length}</strong>개
-              </span>
-              <span>단어 표기 → [영어 뜻] → [한국어 뜻] 순서 출력</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+              <div className="flex items-center gap-2">
+                <span>
+                  검색 결과 <strong className="text-japan-crimson">{results.length}</strong>개
+                </span>
+                <span className="hidden sm:inline text-slate-400">|</span>
+                <span className="hidden sm:inline text-slate-400">단어 표기 → [영어 뜻] → [한국어 뜻]</span>
+              </div>
+
+              {/* Export Button & Dropdown */}
+              <div className="relative" ref={exportMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsExportOpen(!isExportOpen)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-semibold transition-colors border border-slate-200/80 shadow-xs"
+                  aria-label="검색 결과 내보내기"
+                >
+                  <Download size={13} className="text-japan-crimson" />
+                  <span>내보내기 (Export)</span>
+                  <ChevronDown size={12} className={`transition-transform duration-200 ${isExportOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {/* Dropdown Menu */}
+                {isExportOpen && (
+                  <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 z-20 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-3 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                      파일 형식 선택
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportTxt}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-japan-crimson flex items-center gap-2 transition-colors"
+                    >
+                      <FileText size={14} className="text-slate-400 group-hover:text-japan-crimson" />
+                      <div>
+                        <div className="font-semibold">TXT 파일 (.txt)</div>
+                        <div className="text-[10px] text-slate-400">깔끔한 텍스트 문서 저장</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportHtml}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-japan-crimson flex items-center gap-2 transition-colors"
+                    >
+                      <FileCode size={14} className="text-slate-400 group-hover:text-japan-crimson" />
+                      <div>
+                        <div className="font-semibold">HTML 파일 (.html)</div>
+                        <div className="text-[10px] text-slate-400">서식/디자인 포함 웹 문서 저장</div>
+                      </div>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* Export Success Toast Notification */}
+            {exportToast && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between animate-in fade-in duration-200">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-600" />
+                  <span>{exportToast}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExportToast(null)}
+                  className="text-emerald-500 hover:text-emerald-700 p-0.5"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
 
             {results.map((result, idx) => (
               <ResultCard key={`${result.slug}-${idx}`} result={result} index={idx} />
